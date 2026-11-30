@@ -110,7 +110,7 @@ const propertySchema = new mongoose.Schema(
         timestamps: true,
     }
 );
-
+propertySchema.index({ createdAt: -1 });
 const Property = mongoose.model(
     "Property",
     propertySchema

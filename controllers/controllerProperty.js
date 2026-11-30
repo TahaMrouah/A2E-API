@@ -5,25 +5,23 @@ import Property from "../models/property.js";
 // GET ALL PROPERTIES
 // ========================================
 
+
 export const getProperties = async (req, res) => {
     try {
-        const properties = await Property.find().sort({
-            createdAt: -1,
-        });
+        const properties = await Property.find()
+            .sort({ createdAt: -1 })
+            .allowDiskUse(true);
 
         res.status(200).json(properties);
     } catch (error) {
-        console.error(
-            "Error getting properties:",
-            error
-        );
+        console.error("Error getting properties:", error);
 
         res.status(500).json({
             message: "Failed to get properties",
-            error: error.message,
         });
     }
 };
+
 
 // ========================================
 // GET ONE PROPERTY
