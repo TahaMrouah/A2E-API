@@ -158,9 +158,16 @@ export const deleteProperty = async (req, res) => {
 // ADMIN ONLY — BATCH UPDATE
 // ========================================
 
+
 export const updatePropertyRanking = async (req, res) => {
+    let stage = "validation";
+
     try {
         const { pinnedIds, unpinnedIds } = req.body;
+
+        console.log("========== RANKING UPDATE ==========");
+        console.log("Pinned IDs:", pinnedIds);
+        console.log("Unpinned IDs:", unpinnedIds);
 
         if (
             !Array.isArray(pinnedIds) ||
@@ -173,30 +180,31 @@ export const updatePropertyRanking = async (req, res) => {
 
         const allIds = [...pinnedIds, ...unpinnedIds];
 
-        // Prevent duplicate IDs
         if (new Set(allIds).size !== allIds.length) {
             return res.status(400).json({
                 message: "Duplicate property IDs are not allowed.",
             });
         }
 
-        // Validate MongoDB IDs
         if (!allIds.every(id => mongoose.isValidObjectId(id))) {
             return res.status(400).json({
                 message: "One or more property IDs are invalid.",
             });
         }
 
-        // Make sure every submitted property exists
+        stage = "checking properties";
+
         const existingCount = await Property.countDocuments({
             _id: { $in: allIds },
         });
 
         if (existingCount !== allIds.length) {
-            return res.status(400).json({
-                message: "Some properties do not exist.",
-            });
+            throw new Error(
+                `Expected ${allIds.length} properties, found ${existingCount}.`
+            );
         }
+
+        stage = "building database operations";
 
         const operations = [
             ...pinnedIds.map((id, index) => ({
@@ -210,7 +218,6 @@ export const updatePropertyRanking = async (req, res) => {
                     },
                 },
             })),
-
             ...unpinnedIds.map((id, index) => ({
                 updateOne: {
                     filter: { _id: id },
@@ -224,26 +231,41 @@ export const updatePropertyRanking = async (req, res) => {
             })),
         ];
 
+        stage = "bulkWrite";
+
         if (operations.length > 0) {
-            await Property.bulkWrite(operations);
+            const result = await Property.bulkWrite(operations);
+            console.log("Bulk write result:", result);
         }
+
+        stage = "fetching updated properties";
 
         const properties = await Property.find().sort({
             isPinned: -1,
             displayOrder: 1,
             createdAt: -1,
-        });
+        }).allowDiskUse(true);
 
-        res.status(200).json({
+        console.log("Ranking update successful.");
+        console.log("====================================");
+
+        return res.status(200).json({
             message: "Property ranking updated successfully.",
             properties,
         });
 
     } catch (error) {
-        console.error("Ranking update error:", error);
+        console.error("========== RANKING ERROR ==========");
+        console.error("Failed stage:", stage);
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+        console.error("===================================");
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Failed to update property ranking.",
+            stage,
+            error: error.message,
         });
     }
 };
+
