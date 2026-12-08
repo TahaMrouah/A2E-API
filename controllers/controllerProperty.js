@@ -1,5 +1,6 @@
 
 import Property from "../models/property.js";
+import mongoose from "mongoose";
 
 // ========================================
 // GET ALL PROPERTIES
