@@ -6,6 +6,7 @@ import {
     createProperty,
     updateProperty,
     deleteProperty,
+    updatePropertyRanking,
 } from "../controllers/controllerProperty.js";
 
 import { requireAdmin } from "../middleware/authMiddelware.js";
@@ -53,6 +54,10 @@ router.delete(
     requireAdmin,
     deleteProperty
 );
-
+router.patch(
+    "/ranking",
+    requireAdmin,
+    updatePropertyRanking
+);
 
 export default router;

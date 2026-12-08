@@ -100,17 +100,35 @@ const propertySchema = new mongoose.Schema(
             default: [],
         },
 
-        characteristics: {
+                characteristics: {
             type: [characteristicSchema],
             default: [],
+        },
+
+        // PROPERTY RANKING
+        isPinned: {
+            type: Boolean,
+            default: false,
+        },
+
+        displayOrder: {
+            type: Number,
+            default: 0,
+            min: 0,
         },
     },
 
     {
         timestamps: true,
     }
+    
 );
-propertySchema.index({ createdAt: -1 });
+
+propertySchema.index({
+    isPinned: -1,
+    displayOrder: 1,
+    createdAt: -1,
+});
 const Property = mongoose.model(
     "Property",
     propertySchema
