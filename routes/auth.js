@@ -19,7 +19,8 @@
     const OTP_EXPIRY_MS = 5 * 60 * 1000;
     const OTP_COOLDOWN_MS = 60 * 1000;
     const OTP_MAX_ATTEMPTS = 5;
-
+    const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+    const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
     const AUTH_COOKIE = "adminToken";
     const CHALLENGE_COOKIE = "adminOtpChallenge";
 
@@ -146,7 +147,7 @@
 
     const loginLimiter = rateLimit({
         windowMs: 15 * 60 * 1000,
-        limit: 10,
+        limit: 5,
         standardHeaders: true,
         legacyHeaders: false,
         message: {
@@ -198,26 +199,112 @@
             }
 
             const admin = await Admin.findOne({
-                email: ADMIN_EMAIL,
-                role: "admin",
-            }).select("+otpLastSentAt");
+    email: ADMIN_EMAIL,
+    role: "admin",
+}).select("+otpLastSentAt +failedLoginAttempts +lockUntil");
 
             if (!admin) {
                 return res.status(401).json({
                     message: "Adresse e-mail ou mot de passe incorrect.",
                 });
             }
+// ========================================
+// ACCOUNT LOCKOUT CHECK
+// ========================================
 
+// Check whether the account is temporarily locked.
+if (admin.lockUntil && admin.lockUntil.getTime() > Date.now()) {
+    const remainingSeconds = Math.ceil(
+        (admin.lockUntil.getTime() - Date.now()) / 1000
+    );
+
+    return res.status(423).json({
+        message: "Compte temporairement bloqué après plusieurs tentatives incorrectes.",
+        retryAfter: remainingSeconds,
+    });
+}
+
+// Reset expired lockout.
+if (admin.lockUntil && admin.lockUntil.getTime() <= Date.now()) {
+    await Admin.updateOne(
+        { _id: admin._id },
+        {
+            $set: {
+                failedLoginAttempts: 0,
+                lockUntil: null,
+            },
+        }
+    );
+
+    admin.failedLoginAttempts = 0;
+    admin.lockUntil = null;
+}
             const passwordCorrect = await bcrypt.compare(
                 password,
                 admin.passwordHash
             );
 
             if (!passwordCorrect) {
-                return res.status(401).json({
-                    message: "Adresse e-mail ou mot de passe incorrect.",
-                });
-            }
+    // Atomically increment failed attempts in MongoDB.
+    const updatedAdmin = await Admin.findOneAndUpdate(
+        { _id: admin._id },
+        [
+            {
+                $set: {
+                    failedLoginAttempts: {
+                        $add: [
+                            { $ifNull: ["$failedLoginAttempts", 0] },
+                            1,
+                        ],
+                    },
+                },
+            },
+            {
+                $set: {
+                    lockUntil: {
+                        $cond: [
+                            {
+                                $gte: [
+                                    "$failedLoginAttempts",
+                                    MAX_FAILED_LOGIN_ATTEMPTS,
+                                ],
+                            },
+                            new Date(Date.now() + LOGIN_LOCKOUT_MS),
+                            null,
+                        ],
+                    },
+                },
+            },
+        ],
+        { new: true }
+    ).select("+failedLoginAttempts +lockUntil");
+
+    if (
+        updatedAdmin.failedLoginAttempts >=
+        MAX_FAILED_LOGIN_ATTEMPTS
+    ) {
+        return res.status(423).json({
+            message: "Trop de tentatives incorrectes. Compte bloqué pendant 15 minutes.",
+            retryAfter: 15 * 60,
+        });
+    }
+
+    return res.status(401).json({
+        message: "Adresse e-mail ou mot de passe incorrect.",
+        attemptsRemaining:
+            MAX_FAILED_LOGIN_ATTEMPTS -
+            updatedAdmin.failedLoginAttempts,
+    });
+}
+await Admin.updateOne(
+    { _id: admin._id },
+    {
+        $set: {
+            failedLoginAttempts: 0,
+            lockUntil: null,
+        },
+    }
+);
 
             // Prevent repeated OTP emails.
             if (admin.otpLastSentAt) {
