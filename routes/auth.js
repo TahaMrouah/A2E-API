@@ -236,24 +236,77 @@ router.post("/login", loginLimiter, async (req, res) => {
       admin.failedLoginAttempts = 0;
       admin.lockUntil = null;
     }
-    const passwordCorrect = await bcrypt.compare(password, admin.passwordHash);
+  // ========================================
+// PASSWORD CHECK
+// ========================================
 
-   if (!passwordCorrect) {
-    console.log("WRONG PASSWORD: reached failure handler");
+const passwordCorrect = await bcrypt.compare(
+    password,
+    admin.passwordHash
+);
+
+// ========================================
+// WRONG PASSWORD
+// ========================================
+
+if (!passwordCorrect) {
+    const updatedAdmin = await Admin.findOneAndUpdate(
+        { _id: admin._id },
+        {
+            $inc: {
+                failedLoginAttempts: 1,
+            },
+        },
+        {
+            new: true,
+        }
+    ).select("+failedLoginAttempts");
+
+    if (!updatedAdmin) {
+        throw new Error("Could not update failed login attempts.");
+    }
+
+    if (
+        updatedAdmin.failedLoginAttempts >=
+        MAX_FAILED_LOGIN_ATTEMPTS
+    ) {
+        await Admin.updateOne(
+            { _id: admin._id },
+            {
+                $set: {
+                    lockUntil: new Date(Date.now() + LOGIN_LOCKOUT_MS),
+                },
+            }
+        );
+
+        return res.status(423).json({
+            message: "Trop de tentatives incorrectes. Compte bloqué pendant 15 minutes.",
+            retryAfter: 900,
+        });
+    }
 
     return res.status(401).json({
         message: "Adresse e-mail ou mot de passe incorrect.",
+        attemptsRemaining:
+            MAX_FAILED_LOGIN_ATTEMPTS -
+            updatedAdmin.failedLoginAttempts,
     });
 }
-    await Admin.updateOne(
-      { _id: admin._id },
-      {
+
+// ========================================
+// CORRECT PASSWORD
+// RESET FAILED ATTEMPTS
+// ========================================
+
+await Admin.updateOne(
+    { _id: admin._id },
+    {
         $set: {
-          failedLoginAttempts: 0,
-          lockUntil: null,
+            failedLoginAttempts: 0,
+            lockUntil: null,
         },
-      },
-    );
+    }
+);
 
     // Prevent repeated OTP emails.
     if (admin.otpLastSentAt) {
