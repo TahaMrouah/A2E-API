@@ -19,9 +19,9 @@ export const getProperties = async (req, res) => {
                 isPinned: -1,
                 displayOrder: 1,
                 createdAt: -1,
-            })
+            }).allowDiskUse(true)
             .lean()
-            .exec().allowDiskUse(true);
+            .exec()
 
         return res.status(200).json(properties);
 
@@ -252,7 +252,7 @@ export const updatePropertyRanking = async (req, res) => {
             isPinned: -1,
             displayOrder: 1,
             createdAt: -1,
-        }).allowDiskUse(true);
+        }).allowDiskUse(true).lean().exec();
 
         console.log("Ranking update successful.");
         console.log("====================================");
