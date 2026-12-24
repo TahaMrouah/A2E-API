@@ -21,7 +21,7 @@ export const getProperties = async (req, res) => {
                 createdAt: -1,
             })
             .lean()
-            .exec();
+            .exec().allowDiskUse(true);
 
         return res.status(200).json(properties);
 
@@ -248,14 +248,11 @@ export const updatePropertyRanking = async (req, res) => {
 
         stage = "fetching updated properties";
 
-       const properties = await Property.find()
-    .sort({
-        isPinned: -1,
-        displayOrder: 1,
-        createdAt: -1,
-    })
-    .lean()
-    .exec();
+        const properties = await Property.find().sort({
+            isPinned: -1,
+            displayOrder: 1,
+            createdAt: -1,
+        }).allowDiskUse(true);
 
         console.log("Ranking update successful.");
         console.log("====================================");
