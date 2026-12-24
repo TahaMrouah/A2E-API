@@ -124,11 +124,16 @@ const propertySchema = new mongoose.Schema(
     
 );
 
-propertySchema.index({
-    isPinned: -1,
-    displayOrder: 1,
-    createdAt: -1,
-});
+propertySchema.index(
+    {
+        isPinned: -1,
+        displayOrder: 1,
+        createdAt: -1,
+    },
+    {
+        name: "property_listing_order",
+    }
+);
 const Property = mongoose.model(
     "Property",
     propertySchema

@@ -7,6 +7,11 @@ import mongoose from "mongoose";
 // ========================================
 
 
+// ========================================
+// GET ALL PROPERTIES
+// PUBLIC
+// ========================================
+
 export const getProperties = async (req, res) => {
     try {
         const properties = await Property.find()
@@ -15,13 +20,15 @@ export const getProperties = async (req, res) => {
                 displayOrder: 1,
                 createdAt: -1,
             })
-            .allowDiskUse(true);
+            .lean()
+            .exec();
 
-        res.status(200).json(properties);
+        return res.status(200).json(properties);
+
     } catch (error) {
         console.error("Error getting properties:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Erreur lors du chargement des propriétés.",
         });
     }
@@ -241,11 +248,14 @@ export const updatePropertyRanking = async (req, res) => {
 
         stage = "fetching updated properties";
 
-        const properties = await Property.find().sort({
-            isPinned: -1,
-            displayOrder: 1,
-            createdAt: -1,
-        }).allowDiskUse(true);
+       const properties = await Property.find()
+    .sort({
+        isPinned: -1,
+        displayOrder: 1,
+        createdAt: -1,
+    })
+    .lean()
+    .exec();
 
         console.log("Ranking update successful.");
         console.log("====================================");
