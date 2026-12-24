@@ -17,7 +17,11 @@ const router = express.Router();
 // ========================================
 // PUBLIC ROUTES
 // ========================================
-
+router.patch(
+    "/ranking",
+    requireAdmin,
+    updatePropertyRanking
+);
 // GET all properties
 // Public: Dashboard, Properties page, Offers, etc.
 router.get("/", getProperties);
@@ -54,10 +58,6 @@ router.delete(
     requireAdmin,
     deleteProperty
 );
-router.patch(
-    "/ranking",
-    requireAdmin,
-    updatePropertyRanking
-);
+
 
 export default router;
