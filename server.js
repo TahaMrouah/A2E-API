@@ -29,8 +29,6 @@ dotenv.config({
     path: path.join(__dirname, ".env"),
 });
 
-console.log("MONGO_URI loaded:", Boolean(process.env.MONGO_URI));
-console.log("JWT_SECRET loaded:", Boolean(process.env.JWT_SECRET));
 
 // ========================================
 // EXPRESS APPLICATION
@@ -74,6 +72,32 @@ app.use(
 app.use(express.json({ limit: "15mb" }));
 app.use(cookieParser());
 app.use(helmet());
+// ========================================
+// TEMPORARY REQUEST DIAGNOSTIC
+// ========================================
+
+app.use((req, res, next) => {
+    console.log("INCOMING REQUEST:", {
+        method: req.method,
+        originalUrl: req.originalUrl,
+        hostname: req.hostname,
+        protocol: req.protocol,
+        origin: req.headers.origin,
+    });
+
+    next();
+});
+
+app.get("/api/diagnostic", (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "Express API routing works",
+        originalUrl: req.originalUrl,
+        path: req.path,
+        protocol: req.protocol,
+        hostname: req.hostname,
+    });
+});
 
 // ========================================
 // HEALTH CHECK
@@ -145,7 +169,6 @@ app.use((err, req, res, next) => {
         message: "Internal server error",
     });
 });
-
 // ========================================
 // START SERVER — HOSTINGER
 // ========================================
@@ -154,7 +177,7 @@ app.use((err, req, res, next) => {
 // Change 5000 only if Hostinger specifies a different internal port.
 // This is NOT your public URL or the /api route prefix.
 
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
     try {
