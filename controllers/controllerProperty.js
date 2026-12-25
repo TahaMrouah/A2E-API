@@ -14,14 +14,39 @@ import mongoose from "mongoose";
 
 export const getProperties = async (req, res) => {
     try {
+        const query = Property.find().sort({
+            isPinned: -1,
+            displayOrder: 1,
+            createdAt: -1,
+        }).allowDiskUse(true);
+
+        // TEMPORARY: inspect MongoDB query execution
+        const explanation = await query.explain("executionStats");
+
+        console.log("\n========== PROPERTY QUERY ANALYSIS ==========");
+        console.log(
+            JSON.stringify(explanation.executionStats, null, 2)
+        );
+        console.log(
+            "\nWinning execution plan:",
+            JSON.stringify(
+                explanation.queryPlanner.winningPlan,
+                null,
+                2
+            )
+        );
+        console.log("============================================\n");
+
+        // Execute the actual query normally
         const properties = await Property.find()
             .sort({
                 isPinned: -1,
                 displayOrder: 1,
                 createdAt: -1,
-            }).allowDiskUse(true)
+            })
+            .allowDiskUse(true)
             .lean()
-            .exec()
+            .exec();
 
         return res.status(200).json(properties);
 
